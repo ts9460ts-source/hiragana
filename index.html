@@ -1,0 +1,873 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>わくわく ひらがな れんしゅう</title>
+    <!-- Tailwind CSS CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts (Noto Sans JP) -->
+    <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;700&display=swap" rel="stylesheet">
+    
+    <style>
+        /* 基本のフォント設定 */
+        body {
+            font-family: 'Noto Sans JP', sans-serif;
+            touch-action: manipulation; /* ダブルタップズームを防ぐ */
+            overscroll-behavior: none; /* ページの「バウンド」を防ぐ */
+        }
+
+        /* Canvasを重ねるためのスタイル */
+        #canvas-container {
+            position: relative;
+            width: 100%;
+            height: 0;
+            padding-bottom: 100%; /* 1:1の正方形を維持 */
+            overflow: hidden;
+            border-radius: 1rem; /* 角丸 */
+            background-color: #ffffff; /* 白背景 */
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
+        }
+
+        #canvas-container canvas {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            cursor: crosshair; /* マウスカーソル */
+            touch-action: none; /* Canvas上でのスクロールやピンチ操作を無効化 (ペン/タッチ対応) */
+        }
+
+        /* 成功アニメーション（クラッカー） */
+        .cracker {
+            position: absolute;
+            font-size: 3rem;
+            animation: burst 0.8s ease-out forwards;
+            opacity: 0;
+            pointer-events: none;
+        }
+
+        @keyframes burst {
+            0% {
+                transform: scale(0.5) translate(0, 0);
+                opacity: 1;
+            }
+            100% {
+                transform: scale(1.5) translate(var(--tx, 0), var(--ty, 0));
+                opacity: 0;
+            }
+        }
+
+        /* カスタムボタン (Tailwindの@applyを通常のCSSに書き換え) */
+        .btn {
+            display: block;
+            width: 100%;
+            text-align: center;
+            padding: 1rem 1.5rem;
+            border-radius: 0.75rem; /* rounded-xl */
+            box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06); /* shadow-lg */
+            font-size: 1.25rem; /* text-xl */
+            font-weight: 700; /* font-bold */
+            transition: all 0.2s ease-in-out;
+            transform: scale(1);
+            color: white;
+            border: none;
+            cursor: pointer;
+        }
+        .btn:active {
+            transform: scale(0.95); /* active:scale-95 */
+        }
+        .btn-blue {
+            background-color: #3B82F6; /* bg-blue-500 */
+        }
+        .btn-blue:hover {
+            background-color: #2563EB; /* hover:bg-blue-600 */
+        }
+        .btn-green {
+            background-color: #22C55E; /* bg-green-500 */
+        }
+        .btn-green:hover {
+            background-color: #16A34A; /* hover:bg-green-600 */
+        }
+        .btn-orange {
+            background-color: #F97316; /* bg-orange-500 */
+        }
+        .btn-orange:hover {
+            background-color: #EA580C; /* hover:bg-orange-600 */
+        }
+        .btn-gray {
+            background-color: #D1D5DB; /* bg-gray-300 */
+            color: #1F2937; /* text-gray-800 */
+        }
+        .btn-gray:hover {
+            background-color: #9CA3AF; /* hover:bg-gray-400 */
+        }
+        .btn-red {
+            background-color: #EF4444; /* bg-red-500 */
+        }
+        .btn-red:hover {
+            background-color: #DC2626; /* hover:bg-red-600 */
+        }
+
+        /* ひらがな選択グリッド */
+        .char-grid {
+            display: grid;
+            grid-template-columns: repeat(5, 1fr);
+            gap: 10px;
+        }
+        .char-btn {
+            width: 100%;
+            height: 4rem; /* h-16 */
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 1.5rem; /* text-2xl */
+            font-weight: 700; /* font-bold */
+            background-color: white;
+            border: 2px solid #93C5FD; /* border-2 border-blue-300 */
+            border-radius: 0.5rem; /* rounded-lg */
+            box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06); /* shadow-md */
+            transition: all 0.1s;
+            transform: scale(1);
+            cursor: pointer;
+        }
+        .char-btn:active {
+            transform: scale(0.9); /* active:scale-90 */
+        }
+        .char-btn:hover {
+            background-color: #EFF6FF; /* hover:bg-blue-50 */
+        }
+        
+        /* メッセージボックス */
+        #message-box {
+            /* Tailwindクラスを適用した状態のCSS */
+            display: none; /* hidden */
+            position: fixed;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            background-color: white;
+            padding: 2rem; /* p-8 */
+            border-radius: 1rem; /* rounded-2xl */
+            box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.25); /* shadow-2xl */
+            z-index: 50;
+            text-align: center;
+            border: 4px solid #FACC15; /* border-4 border-yellow-400 */
+            min-width: 300px;
+        }
+        #message-box-text {
+            font-size: 1.25rem; /* text-xl */
+            font-weight: 700; /* font-bold */
+            color: #1F2937; /* text-gray-800 */
+            margin-bottom: 1.5rem; /* mb-6 */
+        }
+        
+    </style>
+</head>
+<body class="bg-blue-50 min-h-screen p-4 md:p-8">
+
+    <div id="app" class="max-w-2xl mx-auto">
+
+        <!-- 画面1: プレイヤーせんたく -->
+        <div id="screen-player-select">
+            <h1 class="text-4xl font-bold text-center text-blue-700 mb-8">わくわく ひらがな</h1>
+            
+            <!-- プレイヤー1 -->
+            <div class="bg-white p-6 rounded-2xl shadow-lg mb-6">
+                <h2 class="text-2xl font-bold text-yellow-500 mb-4">プレイヤー 1</h2>
+                <div class="text-4xl font-bold text-gray-800 mb-4">
+                    スコア: <span id="player1-score">0</span>
+                </div>
+                <input type="text" id="player1-name" placeholder="なまえをいれてね（ひらがな）" class="w-full p-3 border-2 border-gray-300 rounded-lg text-lg focus:border-blue-500 focus:outline-none">
+                <button id="select-player1" class="btn btn-blue mt-4">プレイヤー 1 で はじめる</button>
+            </div>
+
+            <!-- プレイヤー2 -->
+            <div class="bg-white p-6 rounded-2xl shadow-lg">
+                <h2 class="text-2xl font-bold text-green-500 mb-4">プレイヤー 2</h2>
+                <div class="text-4xl font-bold text-gray-800 mb-4">
+                    スコア: <span id="player2-score">0</span>
+                </div>
+                <input type="text" id="player2-name" placeholder="なまえをいれてね（ひらがな）" class="w-full p-3 border-2 border-gray-300 rounded-lg text-lg focus:border-blue-500 focus:outline-none">
+                <button id="select-player2" class="btn btn-green mt-4">プレイヤー 2 で はじめる</button>
+            </div>
+        </div>
+
+        <!-- 画面2: モードせんたく -->
+        <div id="screen-mode-select" class="hidden space-y-6">
+            <h2 class="text-3xl font-bold text-center text-blue-700 mb-6">れんしゅう モードを えらぼう！</h2>
+            <button id="mode-random" class="btn btn-blue">ランダム</button>
+            <button id="mode-select" class="btn btn-green">もじを えらぶ</button>
+            <button id="mode-my-name" class="btn btn-orange">じぶんの なまえ</button>
+            <button id="back-to-player" class="btn btn-gray mt-8">プレイヤーを かえる</button>
+        </div>
+
+        <!-- 画面3: もじを えらぶ -->
+        <div id="screen-char-select" class="hidden">
+            <h2 class="text-3xl font-bold text-center text-blue-700 mb-6">どの もじを れんしゅう する？</h2>
+            <div id="char-grid-container" class="space-y-6">
+                <!-- ここにJSでひらがなグリッドが生成されます -->
+            </div>
+            <button id="back-to-mode" class="btn btn-gray mt-8">モードを えらぶ</button>
+        </div>
+
+        <!-- 画面4: れんしゅう がめん -->
+        <div id="screen-practice" class="hidden">
+            <!-- 単語とイラスト -->
+            <div id="word-display" class="flex items-center justify-center bg-white p-4 rounded-2xl shadow-lg mb-4">
+                <img id="word-image" src="" alt="単語のイラスト" class="w-20 h-20 md:w-24 md:h-24 object-cover rounded-lg mr-4" onerror="this.src='https://placehold.co/100x100/EEE/AAA?text=Error'; this.onerror=null;">
+                <span id="word-text" class="text-3xl md:text-4xl font-bold text-gray-800"></span>
+            </div>
+
+            <!-- Canvasエリア -->
+            <div id="canvas-container">
+                <!-- お手本用Canvas (背景) -->
+                <canvas id="guide-canvas"></canvas>
+                <!-- ユーザー描画用Canvas (前景) -->
+                <canvas id="draw-canvas"></canvas>
+            </div>
+
+            <!-- コントロールボタン -->
+            <div class="grid grid-cols-2 gap-4 mt-6">
+                <button id="btn-level" class="btn btn-blue">ふつう (ほそい)</button>
+                <button id="btn-clear" class="btn btn-red">けす</button>
+                <button id="btn-check" class="btn btn-green col-span-2">できた！</button>
+                <button id="back-to-mode-from-practice" class="btn btn-gray col-span-2">やめる</button>
+            </div>
+        </div>
+
+    </div>
+
+    <!-- 成功アニメーション用コンテナ -->
+    <div id="success-animation" class="fixed top-0 left-0 w-full h-full pointer-events-none z-50"></div>
+
+    <!-- メッセージボックス -->
+    <div id="message-box">
+        <p id="message-box-text">メッセージ</p>
+        <button id="message-box-ok" class="btn btn-blue" style="margin-top: 1.5rem;">OK</button>
+    </div>
+
+
+    <script>
+        // --- アプリケーションのグローバル変数 ---
+        
+        let currentPlayer = null; // 1 or 2
+        let playersData = {
+            player1: { score: 0, name: '', stats: {} },
+            player2: { score: 0, name: '', stats: {} }
+        };
+        let currentLevel = 'easy'; // 'easy' (太い) or 'normal' (細い)
+        let currentHiragana = null; // 現在練習中の文字
+        let practiceQueue = []; // 練習する文字のキュー
+
+        // Canvas関連
+        let guideCanvas, guideCtx;
+        let drawCanvas, drawCtx;
+        let isDrawing = false;
+        let canvasSize;
+        let activePointerId = null; // ペン/タッチ対応
+
+        // 音声合成関連
+        let synth = window.speechSynthesis;
+        let japaneseVoice = null;
+        
+        // ひらがなデータ (イラストURLのtextをアルファベットに変更)
+        const hiraganaData = {
+            'あ': { word: 'あり', img: 'https://placehold.co/100x100/EBF5FF/333?text=Ari' },
+            'い': { word: 'いぬ', img: 'https://placehold.co/100x100/EBF5FF/333?text=Inu' },
+            'う': { word: 'うし', img: 'https://placehold.co/100x100/EBF5FF/333?text=Ushi' },
+            'え': { word: 'えんぴつ', img: 'https://placehold.co/100x100/EBF5FF/333?text=Enpitsu' },
+            'お': { word: 'おにぎり', img: 'https://placehold.co/100x100/EBF5FF/333?text=Onigiri' },
+            'か': { word: 'かめ', img: 'https://placehold.co/100x100/EBF5FF/333?text=Kame' },
+            'き': { word: 'きりん', img: 'https://placehold.co/100x100/EBF5FF/333?text=Kirin' },
+            'く': { word: 'くま', img: 'https://placehold.co/100x100/EBF5FF/333?text=Kuma' },
+            'け': { word: 'けーき', img: 'https://placehold.co/100x100/EBF5FF/333?text=Cake' },
+            'こ': { word: 'こあら', img: 'https://placehold.co/100x100/EBF5FF/333?text=Koala' },
+            'さ': { word: 'さかな', img: 'https://placehold.co/100x100/EBF5FF/333?text=Sakana' },
+            'し': { word: 'しまうま', img: 'https://placehold.co/100x100/EBF5FF/333?text=Shimauma' },
+            'す': { word: 'すいか', img: 'https://placehold.co/100x100/EBF5FF/333?text=Suika' },
+            'せ': { word: 'せみ', img: 'https://placehold.co/100x100/EBF5FF/333?text=Semi' },
+            'そ': { word: 'そら', img: 'https://placehold.co/100x100/EBF5FF/333?text=Sora' },
+            'た': { word: 'たこ', img: 'https://placehold.co/100x100/EBF5FF/333?text=Tako' },
+            'ち': { word: 'ちゅーりっぷ', img: 'https://placehold.co/100x100/EBF5FF/333?text=Tulip' },
+            'つ': { word: 'つみき', img: 'https://placehold.co/100x100/EBF5FF/333?text=Tsumiki' },
+            'て': { word: 'てんとうむし', img: 'https://placehold.co/100x100/EBF5FF/333?text=Tentomushi' },
+            'と': { word: 'とら', img: 'https://placehold.co/100x100/EBF5FF/333?text=Tora' },
+            'な': { word: 'なす', img: 'https://placehold.co/100x100/EBF5FF/333?text=Nasu' },
+            'に': { word: 'にんじん', img: 'https://placehold.co/100x100/EBF5FF/333?text=Ninjin' },
+            'ぬ': { word: 'ぬりえ', img: 'https://placehold.co/100x100/EBF5FF/333?text=Nurie' },
+            'ね': { word: 'ねこ', img: 'https://placehold.co/100x100/EBF5FF/333?text=Neko' },
+            'の': { word: 'のりまき', img: 'https://placehold.co/100x100/EBF5FF/333?text=Norimaki' },
+            'は': { word: 'はな', img: 'https://placehold.co/100x100/EBF5FF/333?text=Hana' },
+            'ひ': { word: 'ひこうき', img: 'https://placehold.co/100x100/EBF5FF/333?text=Hikouki' },
+            'ふ': { word: 'ふうせん', img: 'https://placehold.co/100x100/EBF5FF/333?text=Fusen' },
+            'へ': { word: 'へび', img: 'https://placehold.co/100x100/EBF5FF/333?text=Hebi' },
+            'ほ': { word: 'ほし', img: 'https://placehold.co/100x100/EBF5FF/333?text=Hoshi' },
+            'ま': { word: 'まんぼう', img: 'https://placehold.co/100x100/EBF5FF/333?text=Manbou' },
+            'み': { word: 'みかん', img: 'https://placehold.co/100x100/EBF5FF/333?text=Mikan' },
+            'む': { word: 'むし', img: 'https://placehold.co/100x100/EBF5FF/333?text=Mushi' },
+            'め': { word: 'めだまやき', img: 'https://placehold.co/100x100/EBF5FF/333?text=Medamayaki' },
+            'も': { word: 'もも', img: 'https://placehold.co/100x100/EBF5FF/333?text=Momo' },
+            'や': { word: 'やま', img: 'https://placehold.co/100x100/EBF5FF/333?text=Yama' },
+            'ゆ': { word: 'ゆき', img: 'https://placehold.co/100x100/EBF5FF/333?text=Yuki' },
+            'よ': { word: 'よーよー', img: 'https://placehold.co/100x100/EBF5FF/333?text=Yoyo' },
+            'ら': { word: 'らいおん', img: 'https://placehold.co/100x100/EBF5FF/333?text=Lion' },
+            'り': { word: 'りんご', img: 'https://placehold.co/100x100/EBF5FF/333?text=Ringo' },
+            'る': { word: 'るびー', img: 'https://placehold.co/100x100/EBF5FF/333?text=Ruby' },
+            'れ': { word: 'れもん', img: 'https://placehold.co/100x100/EBF5FF/333?text=Lemon' },
+            'ろ': { word: 'ろけっと', img: 'https://placehold.co/100x100/EBF5FF/333?text=Rocket' },
+            'わ': { word: 'わに', img: 'https://placehold.co/100x100/EBF5FF/333?text=Wani' },
+            'を': { word: '（ほんを）よむ', img: 'https://placehold.co/100x100/EBF5FF/333?text=Wo' },
+            'ん': { word: '（きりん）さん', img: 'https://placehold.co/100x100/EBF5FF/333?text=N' },
+        };
+        const allHiragana = Object.keys(hiraganaData);
+        
+        // ひらがなグリッドデータ
+        const hiraganaGrid = {
+            'あ行': ['あ', 'い', 'う', 'え', 'お'],
+            'か行': ['か', 'き', 'く', 'け', 'こ'],
+            'さ行': ['さ', 'し', 'す', 'せ', 'そ'],
+            'た行': ['た', 'ち', 'つ', 'て', 'と'],
+            'な行': ['な', 'に', 'ぬ', 'ね', 'の'],
+            'は行': ['は', 'ひ', 'ふ', 'へ', 'ほ'],
+            'ま行': ['ま', 'み', 'む', 'め', 'も'],
+            'や行': ['や', 'ゆ', 'よ'],
+            'ら行': ['ら', 'り', 'る', 'れ', 'ろ'],
+            'わ行': ['わ', 'を', 'ん']
+        };
+
+        // --- DOM要素の取得 ---
+        const screens = {
+            playerSelect: document.getElementById('screen-player-select'),
+            modeSelect: document.getElementById('screen-mode-select'),
+            charSelect: document.getElementById('screen-char-select'),
+            practice: document.getElementById('screen-practice'),
+        };
+        const messageBox = document.getElementById('message-box');
+        const messageText = document.getElementById('message-box-text');
+        
+        // --- 初期化処理 ---
+        window.onload = function() {
+            // 音声合成の準備
+            setupSpeech();
+            
+            // データロード
+            loadData();
+            updatePlayerScreen();
+            
+            // Canvasの初期化
+            initCanvas();
+            
+            // イベントリスナーの設定
+            setupEventListeners();
+            
+            // 文字選択グリッドの生成
+            createCharGrid();
+
+            // 画面リサイズに対応
+            window.addEventListener('resize', resizeCanvas);
+            
+            // プレイヤー選択画面を表示
+            showScreen('playerSelect');
+        };
+
+        // --- 画面遷移 ---
+        function showScreen(screenId) {
+            // 実行中の音声があればキャンセル
+            if (synth) {
+                synth.cancel();
+            }
+            
+            Object.keys(screens).forEach(key => {
+                screens[key].classList.add('hidden');
+            });
+            screens[screenId].classList.remove('hidden');
+        }
+
+        // --- 音声合成 ---
+        function setupSpeech() {
+            // 日本語の音声を探す
+            function findJapaneseVoice() {
+                let voices = synth.getVoices();
+                japaneseVoice = voices.find(voice => voice.lang === 'ja-JP');
+                if (!japaneseVoice) {
+                    // 見つからない場合、デフォルトの日本語っぽいものを探す
+                    japaneseVoice = voices.find(voice => voice.lang.startsWith('ja'));
+                }
+            }
+
+            findJapaneseVoice();
+            if (synth.onvoiceschanged !== undefined) {
+                synth.onvoiceschanged = findJapaneseVoice;
+            }
+        }
+
+        function speak(text) {
+            if (!japaneseVoice) {
+                console.warn('日本語の音声が見つかりません。');
+                return;
+            }
+            if (synth.speaking) {
+                synth.cancel();
+            }
+            
+            let utterThis = new SpeechSynthesisUtterance(text);
+            utterThis.voice = japaneseVoice;
+            utterThis.pitch = 1.1; // 少し高め
+            utterThis.rate = 1.0; // 標準
+            synth.speak(utterThis);
+        }
+        
+        // --- メッセージボックス ---
+        function showMessage(text) {
+            messageText.textContent = text;
+            messageBox.style.display = 'block';
+            
+            // OKボタンで閉じる
+            document.getElementById('message-box-ok').onclick = () => {
+                messageBox.style.display = 'none';
+            };
+        }
+
+        // --- データ管理 (localStorage) ---
+        function loadData() {
+            const data = localStorage.getItem('hiraganaAppData');
+            if (data) {
+                playersData = JSON.parse(data);
+                // statsがundefinedの場合のフォールバック
+                if (!playersData.player1.stats) playersData.player1.stats = {};
+                if (!playersData.player2.stats) playersData.player2.stats = {};
+            }
+        }
+
+        function saveData() {
+            localStorage.setItem('hiraganaAppData', JSON.stringify(playersData));
+        }
+
+        function updatePlayerScreen() {
+            document.getElementById('player1-score').textContent = playersData.player1.score;
+            document.getElementById('player1-name').value = playersData.player1.name;
+            document.getElementById('player2-score').textContent = playersData.player2.score;
+            document.getElementById('player2-name').value = playersData.player2.name;
+        }
+        
+        function getCurrentPlayerData() {
+            return playersData[currentPlayer === 1 ? 'player1' : 'player2'];
+        }
+
+        // --- Canvas関連 ---
+        function initCanvas() {
+            guideCanvas = document.getElementById('guide-canvas');
+            guideCtx = guideCanvas.getContext('2d');
+            drawCanvas = document.getElementById('draw-canvas');
+            drawCtx = drawCanvas.getContext('2d');
+            
+            // Canvasのコンテナサイズに合わせて解像度を設定
+            resizeCanvas();
+            
+            // ペン/タッチ/マウス対応 (Pointer Events)
+            drawCanvas.addEventListener('pointerdown', startDrawing);
+            drawCanvas.addEventListener('pointermove', draw);
+            drawCanvas.addEventListener('pointerup', stopDrawing);
+            drawCanvas.addEventListener('pointerout', stopDrawing);
+            drawCanvas.addEventListener('pointercancel', stopDrawing);
+        }
+        
+        function resizeCanvas() {
+            const container = document.getElementById('canvas-container');
+            // コンテナの実際の幅を取得
+            const newSize = container.clientWidth; 
+            
+            // 物理ピクセルサイズ
+            guideCanvas.width = newSize;
+            guideCanvas.height = newSize;
+            drawCanvas.width = newSize;
+            drawCanvas.height = newSize;
+            
+            canvasSize = newSize;
+            
+            // 描画設定を再適用
+            // ユーザーの描画
+            drawCtx.strokeStyle = '#0000FF'; // 青色
+            drawCtx.lineWidth = Math.max(10, canvasSize / 40); // サイズに応じて線の太さを調整
+            drawCtx.lineCap = 'round';
+            drawCtx.lineJoin = 'round';
+            
+            // お手本
+            guideCtx.textAlign = 'center';
+            guideCtx.textBaseline = 'middle';
+            
+            // 現在の文字が設定されていれば再描画
+            if (currentHiragana) {
+                drawGuideCharacter(currentHiragana);
+            }
+        }
+
+        // --- 描画ロジック (Pointer Events) ---
+        function startDrawing(e) {
+            // メインのポインター（指、ペン、マウス左ボタン）のみを追跡
+            if (e.isPrimary === false) return;
+            // 既に描画中のポインターがある場合は無視
+            if (isDrawing) return;
+
+            e.preventDefault();
+            isDrawing = true;
+            activePointerId = e.pointerId; // 追跡するポインターIDを保存
+
+            const pos = getCanvasPos(e);
+            drawCtx.beginPath();
+            drawCtx.moveTo(pos.x, pos.y);
+            
+            // pointermoveでトラックできるようにポインターキャプチャを設定
+            drawCanvas.setPointerCapture(e.pointerId);
+        }
+
+        function draw(e) {
+            // 追跡中のポインターとIDが一致しない場合は無視
+            if (!isDrawing || e.pointerId !== activePointerId) return;
+            
+            e.preventDefault();
+            const pos = getCanvasPos(e);
+            drawCtx.lineTo(pos.x, pos.y);
+            drawCtx.stroke();
+        }
+
+        function stopDrawing(e) {
+            // 追跡中のポインターとIDが一致しない場合は無視
+            if (e.pointerId !== activePointerId) return;
+
+            if (isDrawing) {
+                drawCtx.closePath();
+                isDrawing = false;
+                activePointerId = null; // ポインターIDをクリア
+                
+                // ポインターキャプチャを解放
+                drawCanvas.releasePointerCapture(e.pointerId);
+            }
+        }
+
+        function getCanvasPos(e) {
+            const rect = drawCanvas.getBoundingClientRect();
+            // Pointer Eventは e.clientX / e.clientY で統一
+            let x = e.clientX - rect.left;
+            let y = e.clientY - rect.top;
+
+            // Canvasの解像度に合わせてスケーリング
+            x *= (drawCanvas.width / rect.width);
+            y *= (drawCanvas.height / rect.height);
+            return { x, y };
+        }
+
+        function clearDrawCanvas() {
+            drawCtx.clearRect(0, 0, canvasSize, canvasSize);
+        }
+
+        // --- お手本描画 ---
+        function drawGuideCharacter(char) {
+            guideCtx.clearRect(0, 0, canvasSize, canvasSize);
+            
+            // レベルに応じた線の太さ
+            // fillTextでは太さ変更が難しいため、色でレベルを表現（この実装では色のみ）
+            // fillStyleを #CCCCCC (濃いグレー) に変更
+            guideCtx.fillStyle = '#CCCCCC';
+            
+            // レベルに応じて透明度を変えるのも良い (例: easy=0.8, normal=0.5)
+            // ここでは太さの代わりに、かんたんモードの線幅を太く（見せかけ）
+            if (currentLevel === 'easy') {
+                 guideCtx.font = `bold ${canvasSize * 0.8}px 'Noto Sans JP', sans-serif`; // 太字
+                 guideCtx.lineWidth = 15; // ストローク（今回は使わない）
+            } else {
+                 guideCtx.font = `${canvasSize * 0.8}px 'Noto Sans JP', sans-serif`; // 標準
+                 guideCtx.lineWidth = 5;
+            }
+            guideCtx.textAlign = 'center'; // resizeCanvasに移動済み
+            guideCtx.textBaseline = 'middle'; // resizeCanvasに移動済み
+            
+            // お手本
+            guideCtx.fillText(char, canvasSize / 2, canvasSize / 2);
+
+            // 書き順ヒント (簡易版: 右上に①)
+            guideCtx.fillStyle = '#FF6347'; // トマト色
+            guideCtx.font = `bold ${canvasSize * 0.1}px 'Noto Sans JP'`;
+            guideCtx.textAlign = 'right';
+            guideCtx.textBaseline = 'top';
+            guideCtx.fillText('①', canvasSize * 0.9, canvasSize * 0.1);
+            
+            // 設定を元に戻す（resizeCanvasで設定されるため不要かもだが念のため）
+            guideCtx.textAlign = 'center';
+            guideCtx.textBaseline = 'middle';
+        }
+
+        // --- イベントリスナー設定 ---
+        function setupEventListeners() {
+            // プレイヤー選択画面
+            document.getElementById('select-player1').addEventListener('click', () => selectPlayer(1));
+            document.getElementById('select-player2').addEventListener('click', () => selectPlayer(2));
+            document.getElementById('player1-name').addEventListener('change', (e) => updatePlayerName(1, e.target.value));
+            document.getElementById('player2-name').addEventListener('change', (e) => updatePlayerName(2, e.target.value));
+
+            // モード選択画面
+            document.getElementById('mode-random').addEventListener('click', startRandomMode);
+            document.getElementById('mode-select').addEventListener('click', () => showScreen('charSelect'));
+            document.getElementById('mode-my-name').addEventListener('click', startMyNameMode);
+            document.getElementById('back-to-player').addEventListener('click', () => {
+                showScreen('playerSelect');
+                updatePlayerScreen();
+            });
+
+            // 文字選択画面
+            document.getElementById('back-to-mode').addEventListener('click', () => showScreen('modeSelect'));
+            
+            // 練習画面
+            document.getElementById('btn-level').addEventListener('click', toggleLevel);
+            document.getElementById('btn-clear').addEventListener('click', clearDrawCanvas);
+            document.getElementById('btn-check').addEventListener('click', checkSuccess);
+            document.getElementById('back-to-mode-from-practice').addEventListener('click', () => {
+                practiceQueue = []; // キューをリセット
+                showScreen('modeSelect');
+            });
+        }
+        
+        // --- プレイヤー & 名前 ---
+        function selectPlayer(playerNum) {
+            currentPlayer = playerNum;
+            showScreen('modeSelect');
+        }
+        
+        function updatePlayerName(playerNum, name) {
+            const key = playerNum === 1 ? 'player1' : 'player2';
+            playersData[key].name = name;
+            saveData();
+        }
+
+        // --- 文字選択グリッド生成 ---
+        function createCharGrid() {
+            const container = document.getElementById('char-grid-container');
+            container.innerHTML = ''; // クリア
+            
+            for (const [gyo, chars] of Object.entries(hiraganaGrid)) {
+                let gyoDiv = document.createElement('div');
+                gyoDiv.className = 'bg-white p-4 rounded-lg shadow-inner';
+                
+                let title = document.createElement('h3');
+                title.className = 'text-xl font-bold text-blue-600 mb-3';
+                title.textContent = gyo;
+                gyoDiv.appendChild(title);
+                
+                let gridDiv = document.createElement('div');
+                gridDiv.className = 'char-grid';
+                
+                chars.forEach(char => {
+                    let btn = document.createElement('button');
+                    btn.className = 'char-btn';
+                    btn.textContent = char;
+                    btn.onclick = () => {
+                        practiceQueue = [char]; // 選んだ文字だけキューに入れる
+                        startPractice();
+                    };
+                    gridDiv.appendChild(btn);
+                });
+                
+                gyoDiv.appendChild(gridDiv);
+                container.appendChild(gyoDiv);
+            }
+        }
+
+        // --- モード開始ロジック ---
+        function startRandomMode() {
+            const randomIndex = Math.floor(Math.random() * allHiragana.length);
+            practiceQueue = [allHiragana[randomIndex]];
+            startPractice();
+        }
+
+        function startMyNameMode() {
+            const name = getCurrentPlayerData().name;
+            if (!name) {
+                showMessage('さきに プレイヤーせんたく がめんで なまえを いれてね！');
+                return;
+            }
+            
+            // 名前からひらがなを抽出（重複削除）
+            const nameChars = [...new Set(name.match(/[\u3040-\u309F]/g) || [])];
+            
+            if (nameChars.length === 0) {
+                showMessage('なまえに ひらがなが みつからないよ。\n「ひらがな」で なまえを いれてね。');
+                return;
+            }
+            
+            practiceQueue = nameChars;
+            startPractice();
+        }
+
+        // --- 練習開始 ---
+        function startPractice() {
+            if (practiceQueue.length === 0) {
+                // 練習キューが空になったらモード選択に戻る
+                showMessage('れんしゅうが おわったよ！');
+                showScreen('modeSelect');
+                return;
+            }
+            
+            // キューの先頭から文字を取り出す
+            currentHiragana = practiceQueue.shift();
+            
+            // キャンバスをクリア
+            clearDrawCanvas();
+            
+            // お手本を描画 (resizeCanvasが呼ばれた後なので guideCtx の設定は済んでいる)
+            drawGuideCharacter(currentHiragana);
+            
+            // 単語とイラストをセット
+            const data = hiraganaData[currentHiragana];
+            if (data) {
+                const imgEl = document.getElementById('word-image');
+                imgEl.src = data.img; // ここで画像が読み込まれる
+                imgEl.alt = data.word;
+                document.getElementById('word-text').textContent = `${data.word} の 「${currentHiragana}」`;
+                
+                // 音声フィードバック
+                speak(`「${currentHiragana}」だよ。「${data.word}」の「${currentHiragana}」。いっしょに かいてみよう！`);
+            }
+            
+            // 練習画面を表示
+            showScreen('practice');
+        }
+
+        // --- レベル切り替え ---
+        function toggleLevel() {
+            const btn = document.getElementById('btn-level');
+            if (currentLevel === 'easy') {
+                currentLevel = 'normal';
+                btn.textContent = 'かんたん (ふとい)';
+                btn.classList.remove('btn-blue');
+                btn.classList.add('btn-orange');
+            } else {
+                currentLevel = 'easy';
+                btn.textContent = 'ふつう (ほそい)';
+                btn.classList.remove('btn-orange');
+                btn.classList.add('btn-blue');
+            }
+            // お手本を再描画
+            drawGuideCharacter(currentHiragana);
+        }
+
+        // --- 判定ロジック (甘め) ---
+        function checkSuccess() {
+            const guideData = guideCtx.getImageData(0, 0, canvasSize, canvasSize).data;
+            const drawData = drawCtx.getImageData(0, 0, canvasSize, canvasSize).data;
+            
+            let guidePixels = 0; // お手本があるピクセル数
+            let overlapPixels = 0; // 重なっているピクセル数
+            let drawPixels = 0; // 描画したピクセル数 (参考)
+            let penaltyPixels = 0; // はみ出したピクセル数 (簡易)
+
+            // ピクセルデータを走査 (RGBAの4バイトごと)
+            for (let i = 0; i < guideData.length; i += 4) {
+                const guideAlpha = guideData[i + 3]; // お手本のアルファ値
+                const drawAlpha = drawData[i + 3];   // 描画のアルファ値
+
+                if (guideAlpha > 50) { // お手本が描画されている
+                    guidePixels++;
+                    if (drawAlpha > 50) { // ユーザーも描画している
+                        overlapPixels++;
+                    }
+                } else if (drawAlpha > 50) { // お手本がないのに描画されている (はみだし)
+                    penaltyPixels++;
+                }
+                
+                if (drawAlpha > 50) {
+                    drawPixels++;
+                }
+            }
+            
+            // 判定
+            // 1. そもそも何も書いていない場合は失敗
+            if (drawPixels < (canvasSize * 0.5)) { // ほんの少しの描画は無視
+                speak("あれ？ まだ かいてないかな？");
+                return;
+            }
+            
+            // 2. お手本の40%以上をなぞれていたら成功 (甘めの判定)
+            const overlapRate = (guidePixels === 0) ? 0 : (overlapPixels / guidePixels);
+            // 3. はみだし許容 (描画全体の15%以上がはみ出していたらペナルティ)
+            const penaltyRate = (drawPixels === 0) ? 0 : (penaltyPixels / drawPixels);
+            
+            // デバッグ用
+            // console.log(`Overlap: ${overlapRate.toFixed(2)}, Penalty: ${penaltyRate.toFixed(2)}`);
+
+            // 統計データを更新
+            const playerData = getCurrentPlayerData();
+            if (!playerData.stats[currentHiragana]) {
+                playerData.stats[currentHiragana] = { tried: 0, success: 0 };
+            }
+            playerData.stats[currentHiragana].tried++;
+
+            if (overlapRate > 0.4 && penaltyRate < 0.25) { // 40%以上重なり、かつ、はみ出しが25%未満なら成功！
+                // 成功
+                playerData.score += 10; // 10ポイントゲット
+                playerData.stats[currentHiragana].success++;
+                saveData();
+                
+                playSuccessAnimation();
+                const successMessages = ["じょうず！", "すごい！", "はなまる！", "できたね！"];
+                speak(successMessages[Math.floor(Math.random() * successMessages.length)]);
+                
+                // 1.5秒待ってから次の文字へ (またはモード選択へ)
+                setTimeout(() => {
+                    startPractice();
+                }, 1500);
+                
+            } else {
+                // 失敗
+                saveData(); // 試行回数は保存
+                
+                let failMessage = "おしい！もういっかい！";
+                if (overlapRate <= 0.4) {
+                    failMessage = "もっと おてほんを よくみて なぞってみよう！";
+                } else if (penaltyRate >= 0.25) {
+                    failMessage = "おしい！すこし はみだしちゃったかな？";
+                }
+                
+                speak(failMessage);
+                
+                // 1.5秒後に描画をクリア
+                setTimeout(() => {
+                    clearDrawCanvas();
+                    speak("もういちど！");
+                }, 1500);
+            }
+        }
+
+        // --- 成功演出 ---
+        function playSuccessAnimation() {
+            const container = document.getElementById('success-animation');
+            const crackers = ['🎉', '✨', '🌟', '💖', '👍'];
+            
+            for (let i = 0; i < 15; i++) {
+                const cracker = document.createElement('div');
+                cracker.className = 'cracker';
+                cracker.textContent = crackers[i % crackers.length];
+                
+                // 画面中央からランダムに飛び散る
+                const angle = Math.random() * Math.PI * 2;
+                const distance = 150 + Math.random() * 150;
+                cracker.style.left = '50%';
+                cracker.style.top = '50%';
+                cracker.style.setProperty('--tx', `${Math.cos(angle) * distance}px`);
+                cracker.style.setProperty('--ty', `${Math.sin(angle) * distance - 50}px`); // 少し上向きに
+                cracker.style.animationDelay = `${Math.random() * 0.2}s`;
+                
+                container.appendChild(cracker);
+                
+                // アニメーション終了後に要素を削除
+                setTimeout(() => {
+                    cracker.remove();
+                }, 800);
+            }
+        }
+
+    </script>
+
+</body>
+</html>
