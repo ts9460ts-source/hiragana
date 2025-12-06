@@ -16,7 +16,6 @@
             overscroll-behavior: none;
         }
 
-        /* フォント強制ロード用 */
         .font-loader {
             position: absolute;
             width: 0;
@@ -26,18 +25,47 @@
             font-weight: 600;
         }
 
-        #canvas-container {
-            position: relative;
-            width: 100%;
-            height: 0;
-            padding-bottom: 100%;
-            overflow: hidden;
-            border-radius: 1rem;
-            background-color: #ffffff;
-            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
+        /* レベル選択ボタンのアクティブ状態 */
+        .level-btn-active {
+            background-color: #3B82F6 !important; /* Blue-500 */
+            color: white !important;
+            border-color: #2563EB !important;
         }
 
-        #canvas-container canvas {
+        /* Canvasコンテナ共通 */
+        .canvas-wrapper {
+            position: relative;
+            background-color: #ffffff;
+            border-radius: 1rem;
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
+            overflow: hidden;
+            margin-bottom: 1rem;
+        }
+
+        /* ★修正★ CSSでの display: flex 指定を削除し、Tailwindクラスで制御するように変更 */
+        /* これにより hidden クラスが正しく機能します */
+
+        /* シングルCanvas (初級・上級) */
+        #container-single {
+            width: 100%;
+            height: 0;
+            padding-bottom: 100%; /* 正方形 */
+        }
+
+        /* ダブルCanvas (中級) のペイン設定 */
+        .double-pane {
+            position: relative;
+            flex: 1; /* 1:1で分割 */
+            height: 0;
+            padding-bottom: 50%; /* 横幅の半分＝正方形 */
+            background-color: #fff;
+            border-radius: 0.5rem;
+            border: 2px solid #E5E7EB; /* 枠線 */
+            overflow: hidden; /* はみ出し防止 */
+        }
+
+        /* Canvasの絶対配置 */
+        .canvas-layer {
             position: absolute;
             top: 0;
             left: 0;
@@ -53,6 +81,7 @@
             animation: burst 0.8s ease-out forwards;
             opacity: 0;
             pointer-events: none;
+            z-index: 100;
         }
 
         @keyframes burst {
@@ -86,6 +115,7 @@
         .btn-gray:hover { background-color: #9CA3AF; }
         .btn-red { background-color: #EF4444; }
         .btn-red:hover { background-color: #DC2626; }
+        .btn-white { background-color: #FFFFFF; color: #374151; border: 2px solid #D1D5DB; }
 
         .char-grid {
             display: grid;
@@ -141,6 +171,7 @@
 
     <div id="app" class="max-w-2xl mx-auto">
 
+        <!-- 画面1: プレイヤーせんたく -->
         <div id="screen-player-select">
             <h1 class="text-4xl font-bold text-center text-blue-700 mb-8">わくわく ひらがな</h1>
             
@@ -157,6 +188,7 @@
             </div>
         </div>
 
+        <!-- 画面2: モードせんたく -->
         <div id="screen-mode-select" class="hidden space-y-6">
             <h2 class="text-3xl font-bold text-center text-blue-700 mb-6">れんしゅう モードを えらぼう！</h2>
             <button id="mode-random" class="btn btn-blue">ランダム</button>
@@ -165,21 +197,48 @@
             <button id="back-to-player" class="btn btn-gray mt-8">プレイヤーを かえる</button>
         </div>
 
+        <!-- 画面3: もじを えらぶ -->
         <div id="screen-char-select" class="hidden">
             <h2 class="text-3xl font-bold text-center text-blue-700 mb-6">どの もじを れんしゅう する？</h2>
             <div id="char-grid-container" class="space-y-6"></div>
             <button id="back-to-mode" class="btn btn-gray mt-8">モードを えらぶ</button>
         </div>
 
+        <!-- 画面4: れんしゅう がめん -->
         <div id="screen-practice" class="hidden">
+            
+            <!-- レベル選択ボタン -->
+            <div class="flex space-x-2 mb-4">
+                <button id="level-easy" class="btn btn-white text-sm py-2 flex-1">しょきゅう</button>
+                <button id="level-medium" class="btn btn-white text-sm py-2 flex-1">ちゅうきゅう</button>
+                <button id="level-hard" class="btn btn-white text-sm py-2 flex-1">じょうきゅう</button>
+            </div>
+
+            <!-- 単語とイラスト -->
             <div id="word-display" class="flex items-center justify-center bg-white p-4 rounded-2xl shadow-lg mb-4">
                 <span id="word-emoji" class="text-6xl mr-4"></span>
                 <span id="word-text" class="text-3xl md:text-4xl font-bold text-gray-800"></span>
             </div>
 
-            <div id="canvas-container">
-                <canvas id="guide-canvas"></canvas>
-                <canvas id="draw-canvas"></canvas>
+            <!-- Canvasエリア: 初級・上級用 (1枠) -->
+            <div id="container-single" class="canvas-wrapper">
+                <canvas id="guide-canvas-single" class="canvas-layer"></canvas>
+                <canvas id="draw-canvas-single" class="canvas-layer draw-canvas"></canvas>
+            </div>
+
+            <!-- Canvasエリア: 中級用 (2枠) -->
+            <!-- ★修正★ flex gap-2 w-full クラスを追加し、CSS側のID指定(display:flex)を削除 -->
+            <div id="container-double" class="hidden flex gap-2 w-full mb-4">
+                <!-- 左：お手本あり -->
+                <div class="double-pane">
+                    <canvas id="guide-canvas-left" class="canvas-layer"></canvas>
+                    <canvas id="draw-canvas-left" class="canvas-layer draw-canvas"></canvas>
+                </div>
+                <!-- 右：自力（十字のみ） -->
+                <div class="double-pane">
+                    <canvas id="guide-canvas-right" class="canvas-layer"></canvas>
+                    <canvas id="draw-canvas-right" class="canvas-layer draw-canvas"></canvas>
+                </div>
             </div>
 
             <div class="grid grid-cols-2 gap-4 mt-6">
@@ -204,15 +263,20 @@
             player1: { name: '', stats: {} },
             player2: { name: '', stats: {} }
         };
-        let currentLevel = 'easy'; 
+        
+        let currentDifficulty = 'easy'; // easy, medium, hard
         let currentHiragana = null; 
         let practiceQueue = []; 
         let currentMode = null; 
 
-        let guideCanvas, guideCtx;
-        let drawCanvas, drawCtx;
+        // Canvas管理オブジェクト
+        const canvasSets = {
+            single: { guide: null, draw: null, ctxGuide: null, ctxDraw: null }, // 初級・上級用
+            left:   { guide: null, draw: null, ctxGuide: null, ctxDraw: null }, // 中級左
+            right:  { guide: null, draw: null, ctxGuide: null, ctxDraw: null }  // 中級右
+        };
+
         let isDrawing = false;
-        let canvasSize;
         let activePointerId = null; 
 
         let synth = window.speechSynthesis;
@@ -513,11 +577,17 @@
             setupSpeech();
             loadData();
             updatePlayerScreen();
+            
+            // 初回全Canvas初期化
             initCanvas();
+            
             setupEventListeners();
             createCharGrid();
             window.addEventListener('resize', resizeCanvas);
             showScreen('playerSelect');
+            
+            // デフォルトレベル選択
+            setLevel('easy');
         };
 
         function showScreen(screenId) {
@@ -582,53 +652,87 @@
             return playersData[currentPlayer === 1 ? 'player1' : 'player2'];
         }
 
+        // 初期化: 全Canvasのコンテキストを取得・設定
         function initCanvas() {
-            guideCanvas = document.getElementById('guide-canvas');
-            guideCtx = guideCanvas.getContext('2d');
-            drawCanvas = document.getElementById('draw-canvas');
-            drawCtx = drawCanvas.getContext('2d');
+            // Single
+            canvasSets.single.guide = document.getElementById('guide-canvas-single');
+            canvasSets.single.draw = document.getElementById('draw-canvas-single');
+            canvasSets.single.ctxGuide = canvasSets.single.guide.getContext('2d');
+            canvasSets.single.ctxDraw = canvasSets.single.draw.getContext('2d');
+            
+            // Left
+            canvasSets.left.guide = document.getElementById('guide-canvas-left');
+            canvasSets.left.draw = document.getElementById('draw-canvas-left');
+            canvasSets.left.ctxGuide = canvasSets.left.guide.getContext('2d');
+            canvasSets.left.ctxDraw = canvasSets.left.draw.getContext('2d');
+
+            // Right
+            canvasSets.right.guide = document.getElementById('guide-canvas-right');
+            canvasSets.right.draw = document.getElementById('draw-canvas-right');
+            canvasSets.right.ctxGuide = canvasSets.right.guide.getContext('2d');
+            canvasSets.right.ctxDraw = canvasSets.right.draw.getContext('2d');
+
             resizeCanvas();
-            
-            // ユーザーの描画色は青
-            drawCtx.strokeStyle = '#0000FF'; 
-            drawCtx.lineWidth = 10;
-            drawCtx.lineCap = 'round';
-            drawCtx.lineJoin = 'round';
-            
-            drawCanvas.addEventListener('mousedown', startDrawing);
-            drawCanvas.addEventListener('mousemove', draw);
-            drawCanvas.addEventListener('mouseup', stopDrawing);
-            drawCanvas.addEventListener('mouseout', stopDrawing);
-            drawCanvas.addEventListener('touchstart', startDrawing);
-            drawCanvas.addEventListener('touchmove', draw);
-            drawCanvas.addEventListener('touchend', stopDrawing);
+            setupCanvasEvents();
         }
         
         function resizeCanvas() {
-            const container = document.getElementById('canvas-container');
-            const newSize = container.clientWidth; 
-            if (newSize === 0) return;
+            // 各コンテナの幅を取得
+            const wSingle = document.getElementById('container-single').clientWidth;
             
-            guideCanvas.width = newSize;
-            guideCanvas.height = newSize;
-            drawCanvas.width = newSize;
-            drawCanvas.height = newSize;
-            
-            guideCanvas.style.width = newSize + 'px';
-            guideCanvas.style.height = newSize + 'px';
-            drawCanvas.style.width = newSize + 'px';
-            drawCanvas.style.height = newSize + 'px';
-            
-            canvasSize = newSize;
-            
-            drawCtx.strokeStyle = '#0000FF';
-            drawCtx.lineWidth = Math.max(10, canvasSize / 40);
-            drawCtx.lineCap = 'round';
-            drawCtx.lineJoin = 'round';
+            // Single設定
+            if (wSingle > 0) {
+                setCanvasSize(canvasSets.single, wSingle);
+            }
+
+            // Double設定
+            const doubleContainer = document.getElementById('container-double');
+            if (!doubleContainer.classList.contains('hidden')) {
+                const panes = document.querySelectorAll('.double-pane');
+                if (panes.length > 0) {
+                    const wDouble = panes[0].clientWidth;
+                    if (wDouble > 0) {
+                        setCanvasSize(canvasSets.left, wDouble);
+                        setCanvasSize(canvasSets.right, wDouble);
+                    }
+                }
+            }
             
             if (currentHiragana) {
-                drawGuideCharacter(currentHiragana);
+                // 再描画
+                updateCanvasContent();
             }
+        }
+
+        function setCanvasSize(set, size) {
+            set.guide.width = size;
+            set.guide.height = size;
+            set.draw.width = size;
+            set.draw.height = size;
+            set.guide.style.width = size + 'px';
+            set.guide.style.height = size + 'px';
+            set.draw.style.width = size + 'px';
+            set.draw.style.height = size + 'px';
+            
+            // Draw設定
+            set.ctxDraw.strokeStyle = '#0000FF'; 
+            set.ctxDraw.lineWidth = Math.max(8, size / 40);
+            set.ctxDraw.lineCap = 'round';
+            set.ctxDraw.lineJoin = 'round';
+        }
+
+        function setupCanvasEvents() {
+            // 全てのdrawCanvasに対してイベントを設定
+            const drawCanvases = document.querySelectorAll('.draw-canvas');
+            drawCanvases.forEach(canvas => {
+                canvas.addEventListener('mousedown', startDrawing);
+                canvas.addEventListener('mousemove', draw);
+                canvas.addEventListener('mouseup', stopDrawing);
+                canvas.addEventListener('mouseout', stopDrawing);
+                canvas.addEventListener('touchstart', startDrawing);
+                canvas.addEventListener('touchmove', draw);
+                canvas.addEventListener('touchend', stopDrawing);
+            });
         }
 
         function drawArrow(ctx, x, y, angleDeg, length) {
@@ -651,31 +755,62 @@
             ctx.restore();
         }
 
+        // 十字リーダー描画
+        function drawGrid(ctx, size) {
+            ctx.save();
+            ctx.strokeStyle = '#9CA3AF'; // Gray-400
+            ctx.lineWidth = 2;
+            ctx.setLineDash([5, 5]); // 点線
+            
+            // 縦線
+            ctx.beginPath();
+            ctx.moveTo(size / 2, 0);
+            ctx.lineTo(size / 2, size);
+            ctx.stroke();
+
+            // 横線
+            ctx.beginPath();
+            ctx.moveTo(0, size / 2);
+            ctx.lineTo(size, size / 2);
+            ctx.stroke();
+            
+            ctx.restore();
+        }
+
         function startDrawing(e) {
             e.preventDefault();
+            const canvas = e.target;
+            const ctx = canvas.getContext('2d');
+            
             isDrawing = true;
-            const pos = getCanvasPos(e);
-            drawCtx.beginPath();
-            drawCtx.moveTo(pos.x, pos.y);
+            
+            const pos = getCanvasPos(e, canvas);
+            ctx.beginPath();
+            ctx.moveTo(pos.x, pos.y);
         }
 
         function draw(e) {
             e.preventDefault();
             if (!isDrawing) return;
-            const pos = getCanvasPos(e);
-            drawCtx.lineTo(pos.x, pos.y);
-            drawCtx.stroke();
+            const canvas = e.target;
+            const ctx = canvas.getContext('2d');
+            
+            const pos = getCanvasPos(e, canvas);
+            ctx.lineTo(pos.x, pos.y);
+            ctx.stroke();
         }
 
         function stopDrawing(e) {
             if (isDrawing) {
-                drawCtx.closePath();
+                const canvas = e.target;
+                const ctx = canvas.getContext('2d');
+                ctx.closePath();
                 isDrawing = false;
             }
         }
 
-        function getCanvasPos(e) {
-            const rect = drawCanvas.getBoundingClientRect();
+        function getCanvasPos(e, canvas) {
+            const rect = canvas.getBoundingClientRect();
             let x, y;
             if (e.touches && e.touches[0]) {
                 x = e.touches[0].clientX - rect.left;
@@ -684,145 +819,169 @@
                 x = e.clientX - rect.left;
                 y = e.clientY - rect.top;
             }
-            x *= (drawCanvas.width / rect.width);
-            y *= (drawCanvas.height / rect.height);
+            x *= (canvas.width / rect.width);
+            y *= (canvas.height / rect.height);
             return { x, y };
         }
 
         function clearDrawCanvas() {
-            drawCtx.clearRect(0, 0, canvasSize, canvasSize);
-        }
-
-        function drawGuideCharacter(char) {
-            guideCtx.clearRect(0, 0, canvasSize, canvasSize);
-            if (!canvasSize || canvasSize === 0) return;
-
-            if (char.length > 1) {
-                drawGuideFullName(char);
-            } else {
-                drawGuideSingleChar(char);
-            }
-        }
-        
-        function drawGuideSingleChar(char) {
-            // ★修正: 文字色を薄いグレー (#CCCCCC) に設定
-            guideCtx.fillStyle = '#CCCCCC'; 
-            
-            let fontSpec;
-            if (char === 'り') {
-                fontSpec = `600 ${canvasSize * 0.8}px 'Klee One', sans-serif`; 
-            } else {
-                fontSpec = `bold ${canvasSize * 0.8}px 'Noto Sans JP', sans-serif`; 
-            }
-
-            document.fonts.load(fontSpec).then(() => {
-                // ★修正: フォントロード完了後に再度色をグレーに設定（直前の描画色が残らないように）
-                guideCtx.fillStyle = '#CCCCCC'; 
-                
-                guideCtx.font = fontSpec;
-                guideCtx.textAlign = 'center';
-                guideCtx.textBaseline = 'middle';
-                
-                if (char === 'り') {
-                    guideCtx.strokeStyle = '#CCCCCC';
-                    guideCtx.lineWidth = canvasSize * 0.03; 
-                    guideCtx.strokeText(char, canvasSize / 2, canvasSize / 2);
+            Object.values(canvasSets).forEach(set => {
+                if (set.ctxDraw) {
+                    set.ctxDraw.clearRect(0, 0, set.draw.width, set.draw.height);
                 }
-                
-                guideCtx.fillText(char, canvasSize / 2, canvasSize / 2);
-                drawStrokeGuides(char);
             });
         }
 
-        function drawStrokeGuides(char) {
-            const strokes = hiraganaStrokeData[char];
-            if (strokes) {
-                const numSize = canvasSize * 0.08;
-                const arrowLength = canvasSize * 0.1;
+        // 現在の状態に合わせてキャンバスを描画更新
+        function updateCanvasContent() {
+            if (!currentHiragana) return;
+
+            Object.values(canvasSets).forEach(set => {
+                if (set.ctxGuide) {
+                    set.ctxGuide.clearRect(0, 0, set.guide.width, set.guide.height);
+                }
+            });
+
+            if (currentDifficulty === 'easy') {
+                drawContentToCanvas(canvasSets.single, currentHiragana, true);
+            } else if (currentDifficulty === 'medium') {
+                drawContentToCanvas(canvasSets.left, currentHiragana, true);
+                drawContentToCanvas(canvasSets.right, currentHiragana, false); 
+            } else if (currentDifficulty === 'hard') {
+                drawContentToCanvas(canvasSets.single, currentHiragana, false); 
+            }
+        }
+
+        function drawContentToCanvas(set, char, showChar) {
+            const ctx = set.ctxGuide;
+            const size = set.guide.width;
+            if (size === 0) return;
+
+            drawGrid(ctx, size);
+
+            if (showChar) {
+                if (char.length > 1) {
+                    drawGuideFullName(ctx, size, char);
+                } else {
+                    drawGuideSingleChar(ctx, size, char);
+                }
+            }
+        }
+        
+        function drawGuideSingleChar(ctx, size, char) {
+            ctx.fillStyle = '#CCCCCC'; 
+            
+            let fontSpec;
+            if (char === 'り') {
+                fontSpec = `600 ${size * 0.8}px 'Klee One', sans-serif`; 
+            } else {
+                fontSpec = `bold ${size * 0.8}px 'Noto Sans JP', sans-serif`; 
+            }
+
+            document.fonts.load(fontSpec).then(() => {
+                ctx.fillStyle = '#CCCCCC'; 
                 
-                guideCtx.lineWidth = Math.max(3, canvasSize * 0.01);
+                ctx.font = fontSpec;
+                ctx.textAlign = 'center';
+                ctx.textBaseline = 'middle';
                 
                 if (char === 'り') {
-                    guideCtx.font = `600 ${numSize}px 'Klee One', sans-serif`;
-                } else {
-                    guideCtx.font = `bold ${numSize}px 'Noto Sans JP'`;
+                    ctx.strokeStyle = '#CCCCCC';
+                    ctx.lineWidth = size * 0.03; 
+                    ctx.strokeText(char, size / 2, size / 2);
                 }
                 
-                guideCtx.textAlign = 'center';
-                guideCtx.textBaseline = 'middle';
+                ctx.fillText(char, size / 2, size / 2);
+                
+                drawStrokeGuides(ctx, size, char);
+            });
+        }
+
+        function drawStrokeGuides(ctx, size, char) {
+            const strokes = hiraganaStrokeData[char];
+            if (strokes) {
+                const numSize = size * 0.08;
+                const arrowLength = size * 0.1;
+                
+                ctx.lineWidth = Math.max(3, size * 0.01);
+                
+                if (char === 'り') {
+                    ctx.font = `600 ${numSize}px 'Klee One', sans-serif`;
+                } else {
+                    ctx.font = `bold ${numSize}px 'Noto Sans JP'`;
+                }
+                
+                ctx.textAlign = 'center';
+                ctx.textBaseline = 'middle';
 
                 let strokeCounter = 0;
 
                 strokes.forEach((stroke) => {
-                    // ★修正: strokeColorsを使って画数ごとに色分け
                     const getColor = (index) => {
                         return strokeColors[index % strokeColors.length];
                     };
 
                     if (stroke.arrowOnly) {
-                        const arrowX = stroke.arrowOnly.x * canvasSize;
-                        const arrowY = stroke.arrowOnly.y * canvasSize;
+                        const arrowX = stroke.arrowOnly.x * size;
+                        const arrowY = stroke.arrowOnly.y * size;
                         
                         const colorIndex = Math.max(0, strokeCounter - 1);
                         const color = getColor(colorIndex);
                         
-                        guideCtx.fillStyle = color; 
-                        guideCtx.strokeStyle = color;
+                        ctx.fillStyle = color; 
+                        ctx.strokeStyle = color;
                         
-                        drawArrow(guideCtx, arrowX, arrowY, stroke.arrowOnly.angle, arrowLength);
+                        drawArrow(ctx, arrowX, arrowY, stroke.arrowOnly.angle, arrowLength);
                         
                     } else if (stroke.numPos && stroke.arrow) {
                         strokeCounter++; 
                         const num = strokeCounter;
                         
                         const color = getColor(strokeCounter - 1);
-                        guideCtx.fillStyle = color;
-                        guideCtx.strokeStyle = color;
+                        ctx.fillStyle = color;
+                        ctx.strokeStyle = color;
                         
-                        const numX = stroke.numPos.x * canvasSize;
-                        const numY = stroke.numPos.y * canvasSize;
+                        const numX = stroke.numPos.x * size;
+                        const numY = stroke.numPos.y * size;
                         
-                        guideCtx.fillText(`${num}`, numX, numY);
-                        guideCtx.beginPath();
-                        guideCtx.arc(numX, numY, numSize * 0.7, 0, Math.PI * 2);
-                        guideCtx.stroke();
+                        ctx.fillText(`${num}`, numX, numY);
+                        ctx.beginPath();
+                        ctx.arc(numX, numY, numSize * 0.7, 0, Math.PI * 2);
+                        ctx.stroke();
                         
-                        const arrowX = stroke.arrow.x * canvasSize;
-                        const arrowY = stroke.arrow.y * canvasSize;
-                        drawArrow(guideCtx, arrowX, arrowY, stroke.arrow.angle, arrowLength); 
+                        const arrowX = stroke.arrow.x * size;
+                        const arrowY = stroke.arrow.y * size;
+                        drawArrow(ctx, arrowX, arrowY, stroke.arrow.angle, arrowLength); 
                     }
                 });
 
             } else {
-                // デフォルトの色
-                guideCtx.fillStyle = '#FF6347';
-                guideCtx.strokeStyle = '#FF6347';
-                guideCtx.font = `bold ${canvasSize * 0.1}px 'Noto Sans JP'`;
-                guideCtx.textAlign = 'right';
-                guideCtx.textBaseline = 'top';
-                guideCtx.fillText('①', canvasSize * 0.9, canvasSize * 0.1);
+                ctx.fillStyle = '#FF6347';
+                ctx.strokeStyle = '#FF6347';
+                ctx.font = `bold ${size * 0.1}px 'Noto Sans JP'`;
+                ctx.textAlign = 'right';
+                ctx.textBaseline = 'top';
+                ctx.fillText('①', size * 0.9, size * 0.1);
             }
         }
 
-        function drawGuideFullName(name) {
-            guideCtx.fillStyle = '#CCCCCC'; 
-            let fontSize = canvasSize * 0.6; 
+        function drawGuideFullName(ctx, size, name) {
+            ctx.fillStyle = '#CCCCCC'; 
+            let fontSize = size * 0.6; 
             if (name.length > 3) {
-                fontSize = canvasSize * 0.8 / (name.length * 0.7);
+                fontSize = size * 0.8 / (name.length * 0.7);
             } else if (name.length > 1) {
-                fontSize = canvasSize * 0.8 / (name.length * 0.9);
+                fontSize = size * 0.8 / (name.length * 0.9);
             }
             
             const fontSpec = `bold ${fontSize}px 'Noto Sans JP', sans-serif`;
             
             document.fonts.load(fontSpec).then(() => {
-                // ★修正: フォントロード完了後に再度色をグレーに設定
-                guideCtx.fillStyle = '#CCCCCC'; 
-                
-                guideCtx.font = fontSpec; 
-                guideCtx.textAlign = 'center';
-                guideCtx.textBaseline = 'middle';
-                guideCtx.fillText(name, canvasSize / 2, canvasSize / 2);
+                ctx.fillStyle = '#CCCCCC'; 
+                ctx.font = fontSpec; 
+                ctx.textAlign = 'center';
+                ctx.textBaseline = 'middle';
+                ctx.fillText(name, size / 2, size / 2);
             });
         }
 
@@ -848,6 +1007,39 @@
                 practiceQueue = []; 
                 showScreen('modeSelect');
             });
+
+            // レベル選択ボタン
+            document.getElementById('level-easy').addEventListener('click', () => setLevel('easy'));
+            document.getElementById('level-medium').addEventListener('click', () => setLevel('medium'));
+            document.getElementById('level-hard').addEventListener('click', () => setLevel('hard'));
+        }
+
+        function setLevel(level) {
+            currentDifficulty = level;
+            
+            // ボタンの見た目更新
+            const btns = {
+                easy: document.getElementById('level-easy'),
+                medium: document.getElementById('level-medium'),
+                hard: document.getElementById('level-hard')
+            };
+            
+            Object.values(btns).forEach(b => b.classList.remove('level-btn-active'));
+            btns[level].classList.add('level-btn-active');
+
+            // コンテナ表示切り替え
+            const containerSingle = document.getElementById('container-single');
+            const containerDouble = document.getElementById('container-double');
+
+            if (level === 'medium') {
+                containerSingle.classList.add('hidden');
+                containerDouble.classList.remove('hidden');
+            } else {
+                containerSingle.classList.remove('hidden');
+                containerDouble.classList.add('hidden');
+            }
+
+            resizeCanvas();
         }
         
         function selectPlayer(playerNum) {
@@ -944,10 +1136,7 @@
             
             setTimeout(() => {
                 resizeCanvas(); 
-            
                 clearDrawCanvas();
-                
-                drawGuideCharacter(currentHiragana);
                 
                 if (currentHiragana.length > 1) {
                     document.getElementById('word-emoji').textContent = '📛'; 
@@ -966,9 +1155,12 @@
 
         function checkSuccess() {
             if (!canvasSize || canvasSize === 0) {
-                console.error("Canvasサイズが無効なため、判定できません。");
-                speak("エラーが おきたみたい。もどるボタンで やりなおしてね。");
-                return;
+                const isDouble = currentDifficulty === 'medium';
+                const wrapper = document.getElementById(isDouble ? 'container-double' : 'container-single');
+                if (wrapper.clientWidth === 0) {
+                     console.error("Canvasサイズが無効です");
+                     return;
+                }
             }
             
             if (!currentHiragana) {
